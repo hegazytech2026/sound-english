@@ -375,3 +375,27 @@ bdi { unicode-bidi: isolate; }
 .block.ar, .q, .opt, .muted, .ex small, .ex span, .row-txt small, .tip p, .lesson-head-txt p { unicode-bidi: plaintext; }
 .block.ar { direction: rtl; text-align: right; }
 body { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+
+/* ===== الكاميرا ===== */
+.cam-cta { display: flex; align-items: center; gap: 12px; width: 100%; text-align: start; margin: 0 0 14px; }
+.cam-cta > .ic:first-child { width: 30px; height: 30px; color: #fff; background: linear-gradient(145deg, var(--violet-500), var(--violet-700)); padding: 7px; border-radius: 12px; box-sizing: content-box; }
+.cam-cta > .ic:last-child { width: 18px; height: 18px; color: var(--violet-500); margin-inline-start: auto; }
+.cam-cta-txt { display: flex; flex-direction: column; gap: 2px; }
+.cam-cta-txt b { font-size: .95rem; }
+.cam-cta-txt small { color: var(--muted); font-size: .74rem; }
+.cam-shot { display: flex; align-items: center; gap: 12px; cursor: pointer; border: 2px dashed var(--violet-300); background: var(--violet-50); }
+.cam-shot .ic { width: 26px; height: 26px; color: var(--violet-700); }
+.cam-prev { padding: 8px; }
+.cam-prev img { width: 100%; border-radius: 12px; display: block; }
+.cam-text { width: 100%; box-sizing: border-box; font-family: inherit; font-size: .95rem; line-height: 1.6;
+  border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: #fff; color: var(--ink); resize: vertical; }
+.cam-res { display: flex; flex-direction: column; gap: 14px; }
+.cam-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+  background: var(--violet-50); border-radius: 14px; padding: 12px; }
+.cam-lbl { grid-column: 1 / -1; font-size: .7rem; font-weight: 700; color: var(--violet-700); letter-spacing: .02em; }
+.cam-en { grid-column: 1; font-size: .95rem; margin: 0; color: var(--ink); }
+.cam-ar { grid-column: 1; font-size: 1rem; margin: 0; font-weight: 600; }
+.cam-row .say { grid-column: 2; grid-row: 2 / span 2; }
+.cam-fail { display: flex; gap: 12px; align-items: flex-start; background: #fff8ec; border-color: #f2d9a8; }
+.cam-fail .ic { width: 22px; height: 22px; color: #b7791f; flex: 0 0 auto; }
+.center { text-align: center; }

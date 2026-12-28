@@ -221,7 +221,11 @@
     check: '<path d="M4 12l5 5L20 6"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
     arrow: '<path d="M9 5l7 7-7 7"/>',
-    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>'
+    star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/>',
+    camera: '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.2"/>',
+    scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3"/><path d="M20 8V5a1 1 0 0 0-1-1h-3"/><path d="M4 16v3a1 1 0 0 0 1 1h3"/><path d="M20 16v3a1 1 0 0 1-1 1h-3"/><path d="M7 12h10"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c3 3.5 3 14 0 18-3-4-3-14.5 0-18z"/>',
+    wifi: '<path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/>'
   };
   function icon(name, cls) {
     return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
@@ -268,6 +272,10 @@
         '<div class="cur-actions"><span class="mini">' + d + ' من ' + t + ' درس خلصتهم</span>' +
         '<span class="btn small">ابدأ الدرس ' + icon('arrow') + '</span></div>' +
       '</section>' +
+      '<button class="card cam-cta" data-action="go" data-href="#/camera">' + icon('camera') +
+        '<span class="cam-cta-txt"><b>صوّر وترجم</b><small>صوّر كلمة من كتاب، والتطبيق يقراها ويترجمها عربي</small></span>' +
+        icon('arrow') +
+      '</button>' +
       '<h2 class="sec-title">الأقسام</h2>' +
       '<div class="sec-grid">' + sections + '</div>' +
       '<section class="card tip">' + icon('headphones') +
@@ -352,6 +360,168 @@
     var playBtnEl = document.querySelector('.play-btn');
     playBtnEl.addEventListener('click', function () { playExplain(id, ls.blocks, playBtnEl); });
     bindQuiz('lesson-' + id);
+  }
+
+  /* ---------- الكاميرا: صوّر ← اقرأ النص (OCR على الجهاز) ← ترجم عربي ---------- */
+  var camSrc = null, camAr = null;
+
+  function escAttr(s) { return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+  function loadOcrad(cb) {
+    if (window.OCRAD) return cb();
+    var s = document.createElement('script');
+    s.src = 'ocrad.js';
+    s.onload = function () { cb(); };
+    s.onerror = function () { cb(); };
+    document.head.appendChild(s);
+  }
+
+  function ocrImage(img) {
+    var max = 1800;
+    var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    var w = Math.max(1, Math.round(img.naturalWidth * scale));
+    var h = Math.max(1, Math.round(img.naturalHeight * scale));
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    var d = ctx.getImageData(0, 0, w, h);
+    var n = w * h, hist = new Array(256).fill(0), i;
+    var gray = new Uint8ClampedArray(n);
+    for (i = 0; i < n; i++) {
+      var g = (0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2]) | 0;
+      gray[i] = g; hist[g]++;
+    }
+    var sum = 0;
+    for (i = 0; i < 256; i++) sum += i * hist[i];
+    var sumB = 0, wB = 0, maxVar = 0, thr = 128;
+    for (i = 0; i < 256; i++) {
+      wB += hist[i];
+      if (!wB) continue;
+      var wF = n - wB;
+      if (!wF) break;
+      sumB += i * hist[i];
+      var mB = sumB / wB, mF = (sum - sumB) / wF;
+      var v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > maxVar) { maxVar = v; thr = i; }
+    }
+    for (i = 0; i < n; i++) {
+      var px = gray[i] > thr ? 255 : 0;
+      d.data[i * 4] = px; d.data[i * 4 + 1] = px; d.data[i * 4 + 2] = px;
+    }
+    ctx.putImageData(d, 0, 0);
+    return window.OCRAD ? OCRAD(ctx.getImageData(0, 0, w, h)) : '';
+  }
+
+  function translateText(text, cb) {
+    var done = false;
+    var finish = function (ar, err) { if (!done) { done = true; cb(ar, err); } };
+    var to = setTimeout(function () { finish(null, 'الخدمة ماردّتش. جرّب تاني.'); }, 14000);
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=' +
+      encodeURIComponent(text.slice(0, 900));
+    var fallback = function () {
+      fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text.slice(0, 480)) + '&langpair=en%7Car')
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          clearTimeout(to);
+          var t = j && j.responseData && j.responseData.translatedText;
+          if (t && t.indexOf('MYMEMORY') === -1 && t.indexOf('QUERY LENGTH') === -1) finish(t);
+          else finish(null, 'مفيش رد واضح من خدمة الترجمة.');
+        })
+        .catch(function () { clearTimeout(to); finish(null, 'الترجمة محتاجة إنترنت.'); });
+    };
+    try {
+      fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+        clearTimeout(to);
+        var parts = (j && j[0]) || [];
+        var out = parts.map(function (p) { return p[0] || ''; }).join('').trim();
+        if (out) finish(out); else fallback();
+      }).catch(fallback);
+    } catch (e) { fallback(); }
+  }
+
+  function camShow(src) {
+    camSrc = src;
+    var box = document.getElementById('cam-box');
+    if (!box) return;
+    box.innerHTML =
+      '<div class="card cam-prev"><img src="' + src + '" alt="الصورة"></div>' +
+      '<button class="btn play-btn big" data-action="cam-ocr">' + icon('scan') + '<span>اقرأ النص</span></button>' +
+      '<div id="cam-out"></div>';
+  }
+
+  function camOcr() {
+    var out = document.getElementById('cam-out');
+    if (!out || !camSrc) return;
+    out.innerHTML = '<p class="muted small center">بقرا الصورة…</p>';
+    loadOcrad(function () {
+      setTimeout(function () {
+        var img = new Image();
+        img.onload = function () {
+          var text = '';
+          try { text = ocrImage(img) || ''; } catch (e) { text = ''; }
+          text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+          out.innerHTML =
+            '<h2 class="sec-title">النص اللي لقيناه</h2>' +
+            '<textarea id="cam-text" class="cam-text" dir="ltr" rows="4" spellcheck="false">' + esc(text) + '</textarea>' +
+            (text ? '<p class="muted small">لو فيه كلمة غلط، صلّحها بإيدك وبعدين اضغط ترجم.</p>'
+                  : '<p class="muted small">مقدرتش أقرا كلام واضح. جرّب صورة أقرب، وإضاءة أحسن.</p>') +
+            '<button class="btn play-btn big" data-action="cam-translate">' + icon('globe') + '<span>ترجم للعربي</span></button>' +
+            '<div id="cam-tr"></div>';
+        };
+        img.onerror = function () { out.innerHTML = '<p class="muted small">مش قادر أفتح الصورة.</p>'; };
+        img.src = camSrc;
+      }, 40);
+    });
+  }
+
+  function camTranslate() {
+    var ta = document.getElementById('cam-text');
+    var tr = document.getElementById('cam-tr');
+    if (!tr) return;
+    var text = ta ? ta.value.trim() : '';
+    if (!text) { tr.innerHTML = '<p class="muted small">اكتب النص الأول.</p>'; return; }
+    tr.innerHTML = '<p class="muted small center">بترجم…</p>';
+    translateText(text, function (ar, err) {
+      if (!ar) {
+        tr.innerHTML = '<div class="card cam-fail">' + icon('wifi') +
+          '<div><b>الترجمة محتاجة إنترنت</b><p class="muted small">' + esc(err || '') + '</p>' +
+          '<p class="muted small">النص الإنجليزي اللي فوق اتقرا من غير نت، وتقدر تسمعه.</p></div></div>';
+        return;
+      }
+      camAr = ar;
+      tr.innerHTML =
+        '<div class="card cam-res">' +
+          '<div class="cam-row"><span class="cam-lbl">English</span>' +
+            '<p class="cam-en" dir="ltr">' + esc(text) + '</p>' +
+            '<button class="say small" data-action="say" data-text="' + escAttr(text) + '">' + icon('play') + '<span>اسمع</span></button>' +
+          '</div>' +
+          '<div class="cam-row"><span class="cam-lbl">بالعربي</span>' +
+            '<p class="cam-ar">' + bidi(ar) + '</p>' +
+            '<button class="say small" data-action="cam-say-ar">' + icon('play') + '<span>اسمع</span></button>' +
+          '</div>' +
+        '</div>';
+    });
+  }
+
+  function renderCamera() {
+    app.innerHTML =
+      '<h1 class="page-title">الكاميرا</h1>' +
+      '<p class="muted page-sub">صوّر كلمة أو جملة من كتاب أو سلايد، والتطبيق يقراها ويترجمها عربي</p>' +
+      '<label class="card cam-shot" for="cam-file">' + icon('camera') +
+        '<span class="cam-cta-txt"><b>صوّر أو اختار صورة</b><small>القراءة بتشتغل من غير نت · الترجمة محتاجة إنترنت</small></span>' +
+      '</label>' +
+      '<input id="cam-file" type="file" accept="image/*" capture="environment" hidden>' +
+      '<div id="cam-box"></div>';
+    var input = document.getElementById('cam-file');
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () { camShow(String(r.result)); };
+      r.readAsDataURL(f);
+    });
+    if (window.__camDebug) { var src = window.__camDebug; window.__camDebug = null; camShow(src); }
   }
 
   function quizBlock(questions, key) {
@@ -554,6 +724,7 @@
       case 'section': return renderComingSoon(parts[1]);
       case 'english': return renderEnglish();
       case 'interactive': return renderInteractive();
+      case 'camera': return renderCamera();
       case 'letter': return startQuiz(letterQuestions(parts[1].toUpperCase()), 'اختبار حرف ' + parts[1].toUpperCase(), 'letter-' + parts[1].toUpperCase());
       case 'unit': return startQuiz(unitQuestions(parts[1]), 'اختبار ' + (C.units.filter(function (u) { return u.id === parts[1]; })[0] || {}).title, 'unit-' + parts[1]);
       case 'mixed': return startQuiz(mixedQuestions(), 'اختبار شامل', 'mixed');
@@ -580,6 +751,9 @@
       renderLesson(id);
     }
     else if (a === 'letter-say') { playLetter(t.dataset.letter, t); }
+    else if (a === 'cam-ocr') { camOcr(); }
+    else if (a === 'cam-translate') { camTranslate(); }
+    else if (a === 'cam-say-ar') { if (camAr) speakOne(camAr, 'ar'); }
     else if (a === 'letter-quiz') { go('#/letter/' + t.dataset.letter); }
     else if (a === 'unit-quiz') { go('#/unit/' + t.dataset.id); }
     else if (a === 'mixed-quiz') { go('#/mixed'); }
