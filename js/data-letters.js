@@ -88,7 +88,7 @@ window.CURRICULUM = window.CURRICULUM || { sections: [], units: [], lessons: {} 
     id: 'letters',
     title: 'الحروف الأبجدية',
     sub: 'A – Z: اسم كل حرف وصوته مع أمثلة',
-    icon: 'abc',
+    icon: 'grid',
     lessons: letterLessons.map(function (ls) { return ls.id; })
   });
 })();
