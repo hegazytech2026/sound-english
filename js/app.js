@@ -95,10 +95,15 @@
     }
   };
   /* ---------- تشغيل الشرح: ملف صوتي مدمج ← نص الشرح بالكلام الآلي ← قراءة الدرس كله ---------- */
-  function playNarration(id, btn) {
-    var txt = (window.NARRATION || {})[id];
+  function audioKey(id) {
+    var ls = C.lessons[id];
+    if (ls && ls.letter) return 'l-' + String(ls.letter).toUpperCase();
+    return id;
+  }
+  function speakText(key, btn, force) {
+    var txt = (window.NARRATION || {})[key];
     if (!txt) return false;
-    if (btn && btn.classList.contains('playing')) { TTS.stop(); btn.classList.remove('playing'); return true; }
+    if (!force && btn && btn.classList.contains('playing')) { TTS.stop(); btn.classList.remove('playing'); return true; }
     TTS.stop();
     if (btn) btn.classList.add('playing');
     TTS.speak(txt, 'ar').then(function (r) {
@@ -108,15 +113,36 @@
     return true;
   }
   function playExplain(id, blocks, btn) {
+    var key = audioKey(id);
     var A = window.AUDIO;
-    if (A && A.has(id)) {
-      if (A.id === id) { A.stop(); if (btn) btn.classList.remove('playing'); return; }
+    if (A && A.has(key)) {
+      if (A.id === key) { A.stop(); if (btn) btn.classList.remove('playing'); return; }
       if (btn) btn.classList.add('playing');
-      A.play(id, function () { if (btn) btn.classList.remove('playing'); });
+      A.play(key, function (r) {
+        if (r === 'error') {
+          if (!speakText(key, btn, true)) playBlocks(blocks, btn);
+          return;
+        }
+        if (btn) btn.classList.remove('playing');
+      });
       return;
     }
-    if (playNarration(id, btn)) return;
+    if (speakText(key, btn)) return;
     playBlocks(blocks, btn);
+  }
+  function playLetter(L, el) {
+    var key = 'l-' + String(L).toUpperCase();
+    var A = window.AUDIO;
+    if (el) {
+      el.classList.add('playing');
+      setTimeout(function () { el.classList.remove('playing'); }, 1200);
+    }
+    if (A && A.has(key)) {
+      if (A.id === key) { A.stop(); return; }
+      A.play(key, function (r) { if (r === 'error') speakText(key, null, true); });
+      return;
+    }
+    speakText(key, null, true);
   }
 
   window.__ttsDone = function (id) { var f = TTS.pending[id]; if (f) { delete TTS.pending[id]; f('ok'); } };
@@ -307,7 +333,7 @@
           (done ? '<span class="tag ok">' + icon('check') + 'خلصته</span>' : '') + '</div>' +
         '</div>' +
       '</header>' +
-      ((arOk || (window.AUDIO && window.AUDIO.has(id))) ? '' : '<div class="notice">الصوت العربي مش متاح على الجهاز ده. الشرح المكتوب تحت كامل، وتقدر تسمع الكلمات الإنجليزية.</div>') +
+      ((arOk || (window.AUDIO && window.AUDIO.has(audioKey(id)))) ? '' : '<div class="notice">الصوت العربي مش متاح على الجهاز ده. الشرح المكتوب تحت كامل، وتقدر تسمع الكلمات الإنجليزية.</div>') +
       '<button class="btn play-btn big" data-action="play-blocks">' + icon('play') + '<span>اسمع الشرح</span></button>' +
       '<p class="audio-note muted small">شرح صوتي بالعامية المصرية</p>' +
       '<div class="card">' + blocks + '</div>' +
@@ -370,10 +396,11 @@
     var unit = C.units.filter(function (u) { return u.id === 'letters'; })[0];
     var letters = unit.lessons.map(function (id) {
       var ls = C.lessons[id], done = !!state.done[id];
-      return '<button class="letter' + (done ? ' done' : '') + '" data-action="lesson" data-id="' + id + '">' +
+      return '<div class="letter' + (done ? ' done' : '') + '" data-action="letter-say" data-letter="' + ls.letter + '" data-id="' + id + '">' +
         '<b>' + ls.letter + '</b><small>' + ls.letter.toLowerCase() + '</small>' +
         (done ? '<span class="tick">' + icon('check') + '</span>' : '') +
-      '</button>';
+        '<button class="tile-go" data-action="lesson" data-id="' + id + '" aria-label="افتح الدرس">' + icon('arrow') + '</button>' +
+      '</div>';
     }).join('');
     app.innerHTML =
       '<h1 class="page-title">الإنجليزي</h1><p class="muted page-sub">دوس على الحرف تسمع اسمه وصوته وتشوف أمثلته</p>' +
@@ -386,7 +413,8 @@
   function renderInteractive() {
     var letters = C.units.filter(function (u) { return u.id === 'letters'; })[0].lessons.map(function (id) {
       var ls = C.lessons[id];
-      return '<button class="letter" data-action="letter-quiz" data-letter="' + ls.letter + '">' + ls.letter + '</button>';
+      return '<div class="letter" data-action="letter-say" data-letter="' + ls.letter + '">' + ls.letter +
+        '<button class="tile-go" data-action="letter-quiz" data-letter="' + ls.letter + '" aria-label="اختبار الحرف">' + icon('quiz') + '</button></div>';
     }).join('');
     var sets = C.units.filter(function (u) { return u.id !== 'letters'; }).map(function (u) {
       return '<button class="row" data-action="unit-quiz" data-id="' + u.id + '">' +
@@ -396,12 +424,12 @@
     }).join('');
     var best = state.scores.mixed ? state.scores.mixed + '/' + state.scores.mixedTotal : 'لسه';
     app.innerHTML =
-      '<h1 class="page-title">تفاعلي</h1><p class="muted page-sub">اختبر نفسك واعرف غلطك فين</p>' +
+      '<h1 class="page-title">تفاعلي</h1><p class="muted page-sub">دوس على الحرف تسمع صوته، والزرار الصغير يبدأ الاختبار</p>' +
       '<section class="card mixed" data-action="mixed-quiz">' +
         '<div><b>اختبار شامل</b><p class="muted small">10 أسئلة عشوائية من كل القسم</p></div>' +
         '<span class="score">' + best + '</span>' + icon('arrow') +
       '</section>' +
-      '<h2 class="sec-title">اختبار حرف</h2><p class="muted small">دوس على الحرف وهتلاقي 4 أسئلة عليه</p>' +
+      '<h2 class="sec-title">حروف واختبار</h2><p class="muted small">دوس على الحرف تسمع اسمه وصوته، والزرار الصغير فيه 4 أسئلة</p>' +
       '<div class="letters">' + letters + '</div>' +
       '<h2 class="sec-title">اختبارات الوحدات</h2><div class="rows">' + sets + '</div>';
   }
@@ -546,6 +574,7 @@
       showToast('تمام، الدرس اتسجل');
       renderLesson(id);
     }
+    else if (a === 'letter-say') { playLetter(t.dataset.letter, t); }
     else if (a === 'letter-quiz') { go('#/letter/' + t.dataset.letter); }
     else if (a === 'unit-quiz') { go('#/unit/' + t.dataset.id); }
     else if (a === 'mixed-quiz') { go('#/mixed'); }
