@@ -1,4 +1,4 @@
-const CACHE = 'sound-english-v1';
+const CACHE = 'sound-english-v2';
 const SHELL = [
   './', './index.html', './css/styles.css', './css/fonts.css',
   './js/data-letters.js', './js/data-units.js', './js/app.js',
