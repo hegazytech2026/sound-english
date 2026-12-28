@@ -141,7 +141,7 @@
   /* ============ 4) الحركات الطويلة ============ */
   add('long', 'الحركات الطويلة', 'e الساكنة وحركات بتتنطق باسمها', 'long', 4, [
     {
-      id: 'v1', title: 'السحر الإلكتروني e (a_e)', sub: 'cap ← cape', level: 'متوسط', minutes: 4,
+      id: 'v1', title: 'السحر الإلكتروني e (a_e)', sub: 'cap = cape', level: 'متوسط', minutes: 4,
       blocks: [
         { ar: 'لما تحط e ساكنة في آخر الكلمة، الحركة اللي قبلها بتنطق اسمها: a تنطق «إيه».' },
         { en: 'cape', say: 'cape', label: 'اسمع cape' },
@@ -152,7 +152,7 @@
       quiz: [{ q: 'كلمة cake فيها a بصوت إيه؟', opts: ['إيه طويلة', 'آ قصيرة', 'إ قصيرة'], a: 0, say: 'cake' }]
     },
     {
-      id: 'v2', title: 'i_e و e_e', sub: 'kit ← kite', level: 'متوسط', minutes: 4,
+      id: 'v2', title: 'i_e و e_e', sub: 'kit = kite', level: 'متوسط', minutes: 4,
       blocks: [
         { ar: 'نفس القاعدة مع i: بتحط e ساكنة في الآخر فتنطق i «آي».' },
         { en: 'kite', say: 'kite', label: 'اسمع kite' },
@@ -163,7 +163,7 @@
       quiz: [{ q: 'كلمة time فيها i بصوت إيه؟', opts: ['آي', 'إ قصيرة', 'إيه'], a: 0, say: 'time' }]
     },
     {
-      id: 'v3', title: 'o_e و u_e', sub: 'hop ← hope / cub ← cube', level: 'متوسط', minutes: 4,
+      id: 'v3', title: 'o_e و u_e', sub: 'hop = hope / cub = cube', level: 'متوسط', minutes: 4,
       blocks: [
         { ar: 'مع o: hop = هوپ (ينط) وhope = هوپ (أمل) · التانية o بتتنطق «أو» طويلة.' },
         { en: 'hope', say: 'hope', label: 'اسمع hope' },
@@ -252,23 +252,23 @@
       quiz: [{ q: 'في كلمة knife أنهي حرف صامت؟', opts: ['k', 'n', 'f'], a: 0, say: 'knife' }]
     },
     {
-      id: 's3', title: 'مضاعفة الحرف', sub: 'run → running', level: 'متوسط', minutes: 4,
+      id: 's3', title: 'مضاعفة الحرف', sub: 'run = running', level: 'متوسط', minutes: 4,
       blocks: [
         { ar: 'لو الكلمة قصيرة (حرف ساكن + حركة + حرف ساكن) وعايز تضيف -ing أو -ed، بتضاعف الحرف الأخير.' },
-        { ar: 'run → running، stop → stopped، big → bigger، hot → hotter.' },
+        { ar: 'run = running، stop = stopped، big = bigger، hot = hotter.' },
         { en: 'running', say: 'running', label: 'اسمع running' },
-        { ar: 'لكن لو الحركة طويلة (فيها e ساكنة) مابتضاعفش: hope → hoping، وده اللي بيفرّق بين hopping (بينط) وhoping (بيتمنى).' }
+        { ar: 'لكن لو الحركة طويلة (فيها e ساكنة) مابتضاعفش: hope = hoping، وده اللي بيفرّق بين hopping (بينط) وhoping (بيتمنى).' }
       ],
-      examples: [ex('run → running', 'ران · رانينج', 'بيجري'), ex('stop → stopped', 'ستوپ · ستوپت', 'وقف'), ex('hope → hoping', 'هوپ · هوپينج', 'بيتمنى')],
+      examples: [ex('run = running', 'ران · رانينج', 'بيجري'), ex('stop = stopped', 'ستوپ · ستوپت', 'وقف'), ex('hope = hoping', 'هوپ · هوپينج', 'بيتمنى')],
       quiz: [{ q: 'إيه الشكل الصح: run + ing؟', opts: ['running', 'runing', 'runnin'], a: 0 }]
     },
     {
       id: 's4', title: 'الجمع (Plurals)', sub: 'cats, boxes, babies', level: 'متوسط', minutes: 5,
       blocks: [
-        { ar: 'أسهل قاعدة: ضيف s · cat → cats، book → books.' },
-        { ar: 'لو الكلمة بتخلص بـ s أو x أو ch أو sh، ضيف es: box → boxes، bus → buses، watch → watches.' },
-        { ar: 'ولو بتخلص بحرف ساكن + y، حوّل الـy لـies: baby → babies، city → cities.' },
-        { ar: 'وفيه شواذ لازم تحفظها: child → children، man → men، woman → women، mouse → mice، foot → feet.' }
+        { ar: 'أسهل قاعدة: ضيف s · cat = cats، book = books.' },
+        { ar: 'لو الكلمة بتخلص بـ s أو x أو ch أو sh، ضيف es: box = boxes، bus = buses، watch = watches.' },
+        { ar: 'ولو بتخلص بحرف ساكن + y، حوّل الـy لـies: baby = babies، city = cities.' },
+        { ar: 'وفيه شواذ لازم تحفظها: child = children، man = men، woman = women، mouse = mice، foot = feet.' }
       ],
       examples: [ex('cats', 'كاتس', 'قطط'), ex('boxes', 'بوكسيز', 'علب'), ex('babies', 'بيبيز', 'أطفال'), ex('children', 'تشيلدرن', 'أطفال (شاذ)')],
       quiz: [{ q: 'إيه جمع كلمة box؟', opts: ['boxes', 'boxs', 'boxies'], a: 0 }]
@@ -287,7 +287,7 @@
     {
       id: 's6', title: 'المقاطع والتهجئة', sub: 'ازاي تجمع الأصوات وتقرا كلمة', level: 'متوسط', minutes: 5,
       blocks: [
-        { ar: 'التهجئة معناها تجمع أصوات الحروف بالترتيب: c-a-t → كات. جرب تقول كل صوت لوحده وبعدين وصلهم بسرعة.' },
+        { ar: 'التهجئة معناها تجمع أصوات الحروف بالترتيب: c-a-t = كات. جرب تقول كل صوت لوحده وبعدين وصلهم بسرعة.' },
         { en: 'cat', say: 'cat', label: 'اسمع cat' },
         { ar: 'كل حركة في الكلمة = مقطع. pen-cil مقطعين، ta-ble مقطعين، com-pu-ter تلاتة.' },
         { ar: 'لو لقيت كلمة طويلة، قسّمها مقاطع واقرا كل مقطع لوحده، وبعدين وصلهم. دي أسرع طريقة للكلمات الجديدة.' }

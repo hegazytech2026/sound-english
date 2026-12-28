@@ -192,7 +192,7 @@
       '<section class="hero">' +
         MASCOT +
         '<div class="hero-txt">' +
-          '<span class="chip">مرحبا يا حجازي 👋</span>' +
+          '<span class="chip">مرحبا يا حجازي</span>' +
           '<h1>خلّي نطقك في الإنجليزي مظبوط</h1>' +
           '<p>درس صوتيات كل يوم، وشرح صوتي بالعامية المصرية.</p>' +
         '</div>' +
@@ -251,7 +251,7 @@
       return '<p class="block ar">' + esc(b.ar) + '</p>';
     }).join('');
     var examples = ls.examples.map(function (e) {
-      var spoken = e.en.split('→')[0].replace(/[^A-Za-z' ]/g, ' ').trim();
+      var spoken = e.en.split('=')[0].replace(/[^A-Za-z' ]/g, ' ').trim();
       return '<button class="ex" data-action="say" data-text="' + esc(spoken) + '">' +
         '<b>' + esc(e.en) + '</b><span>' + esc(e.ar) + '</span><small>' + esc(e.mean) + '</small>' + icon('play') + '</button>';
     }).join('');
@@ -274,7 +274,7 @@
       (quizHtml ? '<h2 class="sec-title">جرّب نفسك</h2>' + quizHtml : '') +
       '<div class="lesson-foot">' +
         '<button class="btn ' + (done ? 'ghost' : '') + '" data-action="complete" data-id="' + id + '">' +
-          (done ? 'خلصته قبل كده ✓' : 'خلصت الدرس') + '</button>' +
+          (done ? 'خلصته قبل كده' : 'خلصت الدرس') + '</button>' +
         (next ? '<button class="btn ghost" data-action="lesson" data-id="' + next + '">الدرس اللي بعده ' + icon('arrow') + '</button>' : '') +
       '</div>';
     document.querySelector('.play-btn').addEventListener('click', function () { playBlocks(ls.blocks, this); });
@@ -306,7 +306,7 @@
         b.classList.add(ok ? 'good' : 'bad');
         if (!ok) box.querySelectorAll('.opt')[q.a].classList.add('good');
         var fb = box.querySelector('.fb');
-        fb.textContent = ok ? 'صح ✅' : 'الإجابة الصح: ' + q.opts[q.a];
+        fb.textContent = ok ? 'صح' : 'الإجابة الصح: ' + q.opts[q.a];
         fb.className = 'fb ' + (ok ? 'good' : 'bad');
       });
     });
@@ -423,7 +423,7 @@
         b.classList.add(ok ? 'good' : 'bad');
         if (!ok) box.querySelectorAll('.opt')[q.a].classList.add('good');
         var fb = box.querySelector('.fb');
-        fb.textContent = ok ? 'صح ✅' : 'الإجابة الصح: ' + q.opts[q.a];
+        fb.textContent = ok ? 'صح' : 'الإجابة الصح: ' + q.opts[q.a];
         fb.className = 'fb ' + (ok ? 'good' : 'bad');
         box.querySelector('.next').classList.remove('hidden');
       });
@@ -442,7 +442,7 @@
     app.innerHTML =
       '<section class="card result">' +
         '<div class="ring big" style="--p:' + p + '"><i>' + p + '%</i></div>' +
-        '<h1>' + (p >= 80 ? 'عاش! 🎉' : p >= 50 ? 'كويس، كمّل 💪' : 'محتاج مراجعة 📚') + '</h1>' +
+        '<h1>' + (p >= 80 ? 'عاش!' : p >= 50 ? 'كويس، كمّل' : 'محتاج مراجعة') + '</h1>' +
         '<p class="muted">جبت ' + s.right + ' من ' + s.qs.length + ' صح</p>' +
         '<div class="lesson-foot"><button class="btn" data-action="quiz-retry">جرّب تاني</button>' +
         '<button class="btn ghost" data-action="go" data-href="#/interactive">رجوع لتفاعلي</button></div>' +
@@ -482,7 +482,7 @@
     else if (a === 'complete') {
       var id = t.dataset.id;
       state.done[id] = true; state.last = id; save(state);
-      showToast('تمام، الدرس اتسجل ✓');
+      showToast('تمام، الدرس اتسجل');
       renderLesson(id);
     }
     else if (a === 'letter-quiz') { go('#/letter/' + t.dataset.letter); }
