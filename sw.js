@@ -1,7 +1,7 @@
-const CACHE = 'sound-english-v2';
+const CACHE = 'sound-english-v3';
 const SHELL = [
   './', './index.html', './css/styles.css', './css/fonts.css',
-  './js/data-letters.js', './js/data-units.js', './js/app.js',
+  './js/data-letters.js', './js/data-units.js', './js/audio.js', './js/app.js',
   './manifest.webmanifest',
   './fonts/cairo-arabic-400.woff2', './fonts/cairo-arabic-700.woff2',
   './fonts/cairo-latin-400.woff2', './fonts/cairo-latin-700.woff2',

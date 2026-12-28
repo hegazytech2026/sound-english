@@ -94,6 +94,31 @@
       this.speaking = false;
     }
   };
+  /* ---------- تشغيل الشرح: ملف صوتي مدمج ← نص الشرح بالكلام الآلي ← قراءة الدرس كله ---------- */
+  function playNarration(id, btn) {
+    var txt = (window.NARRATION || {})[id];
+    if (!txt) return false;
+    if (btn && btn.classList.contains('playing')) { TTS.stop(); btn.classList.remove('playing'); return true; }
+    TTS.stop();
+    if (btn) btn.classList.add('playing');
+    TTS.speak(txt, 'ar').then(function (r) {
+      if (btn) btn.classList.remove('playing');
+      if (r === 'no_ar' || r === 'unsupported') showToast('جهازك مش فيه صوت عربي متاح، والشرح المكتوب تحت كامل.');
+    });
+    return true;
+  }
+  function playExplain(id, blocks, btn) {
+    var A = window.AUDIO;
+    if (A && A.has(id)) {
+      if (A.id === id) { A.stop(); if (btn) btn.classList.remove('playing'); return; }
+      if (btn) btn.classList.add('playing');
+      A.play(id, function () { if (btn) btn.classList.remove('playing'); });
+      return;
+    }
+    if (playNarration(id, btn)) return;
+    playBlocks(blocks, btn);
+  }
+
   window.__ttsDone = function (id) { var f = TTS.pending[id]; if (f) { delete TTS.pending[id]; f('ok'); } };
   TTS.init();
 
@@ -141,6 +166,13 @@
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
   function go(hash) { location.hash = hash; }
 
+  function unitOf(lessonId) {
+    for (var i = 0; i < C.units.length; i++) {
+      if (C.units[i].lessons.indexOf(lessonId) >= 0) return C.units[i];
+    }
+    return C.units[0];
+  }
+
   var ICONS = {
     sound: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/>',
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5z"/><path d="M8 7h7"/>',
@@ -178,31 +210,30 @@
   function renderHome() {
     var nid = nextLesson();
     var ls = C.lessons[nid];
-    var d = doneCount(), t = total();
+    var d = doneCount(), t = total(), p = pct(d, t);
     var sections = C.sections.map(function (s) {
-      var p = s.ready ? pct(d, t) : 0;
+      var sp = s.ready ? p : 0;
       return '<button class="sec-card' + (s.ready ? '' : ' soon') + '" data-action="section" data-id="' + s.id + '">' +
-        '<span class="sec-ic">' + icon(s.icon) + '</span>' +
-        '<span class="sec-txt"><b>' + s.title + '</b><small>' + (s.ready ? 'Phonics · ' + p + '%' : s.en + ' · قريبًا') + '</small></span>' +
-        (s.ready ? '<span class="ring" style="--p:' + p + '"><i>' + p + '%</i></span>' : '<span class="soon-tag">قريبًا</span>') +
+        '<span class="sec-top"><span class="sec-ic">' + icon(s.icon) + '</span>' +
+          (s.ready ? '<span class="ring sm" style="--p:' + sp + '"><i>' + sp + '%</i></span>' : '<span class="soon-tag">قريبًا</span>') +
+        '</span>' +
+        '<b>' + s.title + '</b><small>' + s.en + '</small>' +
         '</button>';
     }).join('');
 
     app.innerHTML =
       '<section class="hero">' +
-        MASCOT +
         '<div class="hero-txt">' +
           '<span class="chip">مرحبا يا حجازي</span>' +
-          '<h1>خلّي نطقك في الإنجليزي مظبوط</h1>' +
-          '<p>درس صوتيات كل يوم، وشرح صوتي بالعامية المصرية.</p>' +
-        '</div>' +
+          '<h1>اتعلّم نطق الإنجليزي صح</h1>' +
+          '<p>شرح صوتي بالعامية، أمثلة بنطق عربي، واختبار بعد كل درس.</p>' +
+        '</div>' + MASCOT +
       '</section>' +
       '<section class="card current" data-action="lesson" data-id="' + nid + '">' +
-        '<div class="cur-top"><span class="chip chip-light">كمّل من حيث وقفت</span>' +
-        '<span class="cur-pct">' + pct(d, t) + '%</span></div>' +
+        '<div class="cur-top"><span class="chip chip-light">كمّل من حيث وقفت</span><span class="cur-pct">' + p + '%</span></div>' +
         '<h2>' + esc(ls.title) + '</h2>' +
         '<p class="muted">' + esc(ls.sub) + '</p>' +
-        '<div class="bar"><i style="width:' + pct(d, t) + '%"></i></div>' +
+        '<div class="bar"><i style="width:' + p + '%"></i></div>' +
         '<div class="cur-actions"><span class="mini">' + d + ' من ' + t + ' درس خلصتهم</span>' +
         '<span class="btn small">ابدأ الدرس ' + icon('arrow') + '</span></div>' +
       '</section>' +
@@ -223,10 +254,16 @@
         '<div class="bar thin"><i style="width:' + p + '%"></i></div>' +
         '<div class="rows">' + u.lessons.map(function (id, i) {
           var ls = C.lessons[id], done = !!state.done[id];
+          var glyph = ls.letter
+            ? '<span class="row-glyph">' + ls.letter + '</span>'
+            : '<span class="row-glyph num-glyph">' + (i + 1) + '</span>';
           return '<button class="row' + (done ? ' done' : '') + '" data-action="lesson" data-id="' + id + '">' +
-            '<span class="row-num">' + (done ? icon('check') : (i + 1)) + '</span>' +
+            glyph +
             '<span class="row-txt"><b>' + esc(ls.title) + '</b><small>' + esc(ls.sub) + '</small></span>' +
-            '<span class="row-meta">' + ls.minutes + ' دقايق</span>' +
+            '<span class="row-side">' +
+              (done ? '<span class="row-check">' + icon('check') + '</span>' : '') +
+              '<span class="row-mins">' + ls.minutes + ' دقايق</span>' +
+            '</span>' +
           '</button>';
         }).join('') + '</div>' +
       '</section>';
@@ -260,16 +297,20 @@
     app.innerHTML =
       '<button class="back" data-action="back">' + icon('back') + '<span>رجوع</span></button>' +
       '<header class="lesson-head">' +
-        '<div class="lesson-tags"><span class="tag">' + esc(ls.level) + '</span><span class="tag">' + ls.minutes + ' دقايق</span>' +
-        (done ? '<span class="tag ok">' + icon('check') + 'خلصته</span>' : '') + '</div>' +
-        '<h1>' + esc(ls.title) + '</h1><p class="muted">' + esc(ls.sub) + '</p>' +
+        (ls.letter
+          ? '<div class="lesson-glyph">' + ls.letter + '</div>'
+          : '<div class="lesson-glyph icon-glyph">' + icon(unitOf(id).icon) + '</div>') +
+        '<div class="lesson-head-txt">' +
+          '<h1>' + esc(ls.title) + '</h1>' +
+          '<p class="muted">' + esc(ls.sub) + '</p>' +
+          '<div class="lesson-tags"><span class="tag">' + esc(ls.level) + '</span><span class="tag">' + ls.minutes + ' دقايق</span>' +
+          (done ? '<span class="tag ok">' + icon('check') + 'خلصته</span>' : '') + '</div>' +
+        '</div>' +
       '</header>' +
-      (arOk ? '' : '<div class="notice">الصوت العربي مش متاح على الجهاز ده. الشرح المكتوب تحت كامل، وتقدر تسمع الكلمات الإنجليزية.</div>') +
-      '<div class="card">' +
-        '<div class="audio-bar">' +
-          '<button class="btn play-btn" data-action="play-blocks">' + icon('play') + '<span>اسمع الشرح</span></button>' +
-          '<span class="muted small">شرح صوتي بالعامية</span>' +
-        '</div>' + blocks + '</div>' +
+      ((arOk || (window.AUDIO && window.AUDIO.has(id))) ? '' : '<div class="notice">الصوت العربي مش متاح على الجهاز ده. الشرح المكتوب تحت كامل، وتقدر تسمع الكلمات الإنجليزية.</div>') +
+      '<button class="btn play-btn big" data-action="play-blocks">' + icon('play') + '<span>اسمع الشرح</span></button>' +
+      '<p class="audio-note muted small">شرح صوتي بالعامية المصرية</p>' +
+      '<div class="card">' + blocks + '</div>' +
       '<h2 class="sec-title">أمثلة</h2><div class="ex-grid">' + examples + '</div>' +
       (quizHtml ? '<h2 class="sec-title">جرّب نفسك</h2>' + quizHtml : '') +
       '<div class="lesson-foot">' +
@@ -277,7 +318,8 @@
           (done ? 'خلصته قبل كده' : 'خلصت الدرس') + '</button>' +
         (next ? '<button class="btn ghost" data-action="lesson" data-id="' + next + '">الدرس اللي بعده ' + icon('arrow') + '</button>' : '') +
       '</div>';
-    document.querySelector('.play-btn').addEventListener('click', function () { playBlocks(ls.blocks, this); });
+    var playBtnEl = document.querySelector('.play-btn');
+    playBtnEl.addEventListener('click', function () { playExplain(id, ls.blocks, playBtnEl); });
     bindQuiz('lesson-' + id);
   }
 
@@ -321,6 +363,23 @@
         '<span class="soon-tag">قريبًا</span>' +
         '<p class="muted small">القسم ده لسه بيتجهز. قسم الصوتيات كامل ومتاح دلوقتي، وابدأ بيه عشان الأساس يبقى مظبوط.</p>' +
         '<button class="btn" data-action="go" data-href="#/lessons">روح لدروس الصوتيات</button>' +
+      '</section>';
+  }
+
+  function renderEnglish() {
+    var unit = C.units.filter(function (u) { return u.id === 'letters'; })[0];
+    var letters = unit.lessons.map(function (id) {
+      var ls = C.lessons[id], done = !!state.done[id];
+      return '<button class="letter' + (done ? ' done' : '') + '" data-action="lesson" data-id="' + id + '">' +
+        '<b>' + ls.letter + '</b><small>' + ls.letter.toLowerCase() + '</small>' +
+        (done ? '<span class="tick">' + icon('check') + '</span>' : '') +
+      '</button>';
+    }).join('');
+    app.innerHTML =
+      '<h1 class="page-title">الإنجليزي</h1><p class="muted page-sub">دوس على الحرف تسمع اسمه وصوته وتشوف أمثلته</p>' +
+      '<div class="letters big">' + letters + '</div>' +
+      '<section class="card tip">' + icon('bulb') +
+        '<div><b>ابدأ من A</b><p class="muted">كل حرف درس قصير: اسمه، صوته، و٣ كلمات بأمثلة.</p></div>' +
       '</section>';
   }
 
@@ -454,11 +513,13 @@
     var h = location.hash.replace(/^#/, '') || '/';
     var parts = h.split('/').filter(Boolean);
     TTS.stop();
+    if (window.AUDIO) window.AUDIO.stop();
     if (!parts.length) return renderHome();
     switch (parts[0]) {
       case 'lessons': return renderLessons();
       case 'lesson': return renderLesson(parts[1]);
       case 'section': return renderComingSoon(parts[1]);
+      case 'english': return renderEnglish();
       case 'interactive': return renderInteractive();
       case 'letter': return startQuiz(letterQuestions(parts[1].toUpperCase()), 'اختبار حرف ' + parts[1].toUpperCase(), 'letter-' + parts[1].toUpperCase());
       case 'unit': return startQuiz(unitQuestions(parts[1]), 'اختبار ' + (C.units.filter(function (u) { return u.id === parts[1]; })[0] || {}).title, 'unit-' + parts[1]);
@@ -494,7 +555,7 @@
   });
 
   window.addEventListener('hashchange', route);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { seqPlaying = false; TTS.stop(); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { seqPlaying = false; TTS.stop(); if (window.AUDIO) window.AUDIO.stop(); } });
   window.appBack = function () {
     var h = location.hash;
     if (h && h !== '#/' && history.length > 1) { history.back(); return true; }
