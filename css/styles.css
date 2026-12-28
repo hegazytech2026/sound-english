@@ -369,3 +369,9 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 }
 .tile-go .ic { width: 13px; height: 13px; }
 .letters.big .tile-go { width: 20px; height: 20px; }
+
+/* bidi: نص عربي فيه كلمات إنجليزي */
+bdi { unicode-bidi: isolate; }
+.block.ar, .q, .opt, .muted, .ex small, .ex span, .row-txt small, .tip p, .lesson-head-txt p { unicode-bidi: plaintext; }
+.block.ar { direction: rtl; text-align: right; }
+body { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }

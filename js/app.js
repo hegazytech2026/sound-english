@@ -189,6 +189,11 @@
 
   /* ---------- أدوات ---------- */
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  /* نص عربي فيه كلمات إنجليزي: نعزل كل مقطع لاتيني في <bdi> عشان علامات الترقيم ما تقفزش */
+  function bidi(s) {
+    var parts = String(s).split(/([A-Za-z][A-Za-z'\u2019\-]*(?:\s*\([A-Za-z][A-Za-z'\u2019\-]*\))?(?:\s+[A-Za-z][A-Za-z'\u2019\-]*)*)/);
+    return parts.map(function (part, i) { return i % 2 ? '<bdi>' + esc(part) + '</bdi>' : esc(part); }).join('');
+  }
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
   function go(hash) { location.hash = hash; }
 
@@ -258,7 +263,7 @@
       '<section class="card current" data-action="lesson" data-id="' + nid + '">' +
         '<div class="cur-top"><span class="chip chip-light">كمّل من حيث وقفت</span><span class="cur-pct">' + p + '%</span></div>' +
         '<h2>' + esc(ls.title) + '</h2>' +
-        '<p class="muted">' + esc(ls.sub) + '</p>' +
+        '<p class="muted">' + bidi(ls.sub) + '</p>' +
         '<div class="bar"><i style="width:' + p + '%"></i></div>' +
         '<div class="cur-actions"><span class="mini">' + d + ' من ' + t + ' درس خلصتهم</span>' +
         '<span class="btn small">ابدأ الدرس ' + icon('arrow') + '</span></div>' +
@@ -275,7 +280,7 @@
       var d = unitDone(u), t = u.lessons.length, p = pct(d, t);
       return '<section class="unit">' +
         '<header class="unit-head"><span class="unit-ic">' + icon(u.icon) + '</span>' +
-          '<div><b>' + esc(u.title) + '</b><small>' + esc(u.sub) + '</small></div>' +
+          '<div><b>' + esc(u.title) + '</b><small>' + bidi(u.sub) + '</small></div>' +
           '<span class="unit-count">' + d + '/' + t + '</span></header>' +
         '<div class="bar thin"><i style="width:' + p + '%"></i></div>' +
         '<div class="rows">' + u.lessons.map(function (id, i) {
@@ -285,7 +290,7 @@
             : '<span class="row-glyph num-glyph">' + (i + 1) + '</span>';
           return '<button class="row' + (done ? ' done' : '') + '" data-action="lesson" data-id="' + id + '">' +
             glyph +
-            '<span class="row-txt"><b>' + esc(ls.title) + '</b><small>' + esc(ls.sub) + '</small></span>' +
+            '<span class="row-txt"><b>' + esc(ls.title) + '</b><small>' + bidi(ls.sub) + '</small></span>' +
             '<span class="row-side">' +
               (done ? '<span class="row-check">' + icon('check') + '</span>' : '') +
               '<span class="row-mins">' + ls.minutes + ' دقايق</span>' +
@@ -311,12 +316,12 @@
           icon('play') + '<span>' + esc(b.label || 'اسمع') + '</span></button>' +
           '<code>' + esc(b.en) + '</code></div>';
       }
-      return '<p class="block ar">' + esc(b.ar) + '</p>';
+      return '<p class="block ar">' + bidi(b.ar) + '</p>';
     }).join('');
     var examples = ls.examples.map(function (e) {
       var spoken = e.en.split('=')[0].replace(/[^A-Za-z' ]/g, ' ').trim();
       return '<button class="ex" data-action="say" data-text="' + esc(spoken) + '">' +
-        '<b>' + esc(e.en) + '</b><span>' + esc(e.ar) + '</span><small>' + esc(e.mean) + '</small>' + icon('play') + '</button>';
+        '<b>' + esc(e.en) + '</b><span>' + bidi(e.ar) + '</span><small>' + bidi(e.mean) + '</small>' + icon('play') + '</button>';
     }).join('');
     var quizHtml = ls.quiz && ls.quiz.length ? quizBlock(ls.quiz, 'lesson-' + id) : '';
 
@@ -328,7 +333,7 @@
           : '<div class="lesson-glyph icon-glyph">' + icon(unitOf(id).icon) + '</div>') +
         '<div class="lesson-head-txt">' +
           '<h1>' + esc(ls.title) + '</h1>' +
-          '<p class="muted">' + esc(ls.sub) + '</p>' +
+          '<p class="muted">' + bidi(ls.sub) + '</p>' +
           '<div class="lesson-tags"><span class="tag">' + esc(ls.level) + '</span><span class="tag">' + ls.minutes + ' دقايق</span>' +
           (done ? '<span class="tag ok">' + icon('check') + 'خلصته</span>' : '') + '</div>' +
         '</div>' +
@@ -352,10 +357,10 @@
   function quizBlock(questions, key) {
     var q = questions[0];
     return '<section class="card quiz" data-quiz="' + key + '">' +
-      '<p class="q">' + esc(q.q) + '</p>' +
+      '<p class="q">' + bidi(q.q) + '</p>' +
       (q.say ? '<button class="say small" data-action="say" data-text="' + esc(q.say) + '">' + icon('play') + '<span>اسمع الكلمة</span></button>' : '') +
       '<div class="opts">' + q.opts.map(function (o, i) {
-        return '<button class="opt" data-opt="' + i + '">' + esc(o) + '</button>';
+        return '<button class="opt" data-opt="' + i + '">' + bidi(o) + '</button>';
       }).join('') + '</div>' +
       '<p class="fb" aria-live="polite"></p></section>';
   }
@@ -493,9 +498,9 @@
       '<div class="quiz-top"><span class="muted small">' + esc(s.title) + '</span><span class="qcount">سؤال ' + (s.i + 1) + ' من ' + s.qs.length + '</span></div>' +
       '<div class="bar thin"><i style="width:' + Math.round((s.i / s.qs.length) * 100) + '%"></i></div>' +
       '<section class="card quiz big" data-quiz="runner">' +
-        '<p class="q">' + esc(q.q) + '</p>' +
+        '<p class="q">' + bidi(q.q) + '</p>' +
         (q.say ? '<button class="say small" data-action="say" data-text="' + esc(q.say) + '">' + icon('play') + '<span>اسمع</span></button>' : '') +
-        '<div class="opts">' + q.opts.map(function (o, i) { return '<button class="opt" data-opt="' + i + '">' + esc(o) + '</button>'; }).join('') + '</div>' +
+        '<div class="opts">' + q.opts.map(function (o, i) { return '<button class="opt" data-opt="' + i + '">' + bidi(o) + '</button>'; }).join('') + '</div>' +
         '<p class="fb" aria-live="polite"></p>' +
         '<button class="btn next hidden" data-action="quiz-next">السؤال اللي بعده ' + icon('arrow') + '</button>' +
       '</section>';
