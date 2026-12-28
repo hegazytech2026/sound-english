@@ -367,50 +367,100 @@
 
   function escAttr(s) { return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
-  function loadOcrad(cb) {
-    if (window.OCRAD) return cb();
-    var s = document.createElement('script');
-    s.src = 'ocrad.js';
-    s.onload = function () { cb(); };
-    s.onerror = function () { cb(); };
-    document.head.appendChild(s);
+  var camLang = 'eng';
+  try { camLang = localStorage.getItem('se_ocr_lang') || 'eng'; } catch (e) {}
+
+  function loadScript(src, cb) {
+    var sc = document.createElement('script');
+    sc.src = src;
+    sc.onload = function () { cb(null); };
+    sc.onerror = function () { cb(new Error('load fail')); };
+    document.head.appendChild(sc);
   }
 
-  function ocrImage(img) {
-    var max = 1800;
-    var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    var w = Math.max(1, Math.round(img.naturalWidth * scale));
-    var h = Math.max(1, Math.round(img.naturalHeight * scale));
+  var tessWorker = null, tessLang = null, camProg = null;
+
+  function tessLoad(lang, cb) {
+    if (window.Tesseract) return cb(null);
+    loadScript('tess/tesseract.min.js', function (err) {
+      if (err || !window.Tesseract) return cb(err || new Error('no tesseract'));
+      cb(null);
+    });
+  }
+
+  function tessWorkerFor(lang, cb) {
+    if (tessWorker && tessLang === lang) return cb(null, tessWorker);
+    if (tessWorker) { try { tessWorker.terminate(); } catch (e) {} tessWorker = null; tessLang = null; }
+    tessLoad(lang, function (err) {
+      if (err) return cb(err);
+      var opts = {
+        workerPath: 'tess/worker.min.js',
+        corePath: 'tess/tesseract-core-simd.wasm.js',
+        langPath: 'tess',
+        workerBlobURL: true,
+        gzip: true,
+        logger: function (m) { if (camProg && m && m.status) camProg(m.status, m.progress || 0); }
+      };
+      try {
+        window.Tesseract.createWorker(lang, 1, opts).then(function (w) {
+          tessWorker = w; tessLang = lang; cb(null, w);
+        }).catch(function (e) { cb(e || new Error('worker fail')); });
+      } catch (e) { cb(e); }
+    });
+  }
+
+  function prepCanvas(img) {
+    var max = 2000;
+    var scale = Math.min(2.2, max / Math.max(img.naturalWidth, img.naturalHeight));
+    if (scale < 1) scale = 1;
+    var w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
     var c = document.createElement('canvas');
     c.width = w; c.height = h;
     var ctx = c.getContext('2d');
     ctx.drawImage(img, 0, 0, w, h);
-    var d = ctx.getImageData(0, 0, w, h);
-    var n = w * h, hist = new Array(256).fill(0), i;
-    var gray = new Uint8ClampedArray(n);
-    for (i = 0; i < n; i++) {
-      var g = (0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2]) | 0;
-      gray[i] = g; hist[g]++;
-    }
-    var sum = 0;
-    for (i = 0; i < 256; i++) sum += i * hist[i];
-    var sumB = 0, wB = 0, maxVar = 0, thr = 128;
-    for (i = 0; i < 256; i++) {
-      wB += hist[i];
-      if (!wB) continue;
-      var wF = n - wB;
-      if (!wF) break;
-      sumB += i * hist[i];
-      var mB = sumB / wB, mF = (sum - sumB) / wF;
-      var v = wB * wF * (mB - mF) * (mB - mF);
-      if (v > maxVar) { maxVar = v; thr = i; }
-    }
-    for (i = 0; i < n; i++) {
-      var px = gray[i] > thr ? 255 : 0;
-      d.data[i * 4] = px; d.data[i * 4 + 1] = px; d.data[i * 4 + 2] = px;
-    }
-    ctx.putImageData(d, 0, 0);
-    return window.OCRAD ? OCRAD(ctx.getImageData(0, 0, w, h)) : '';
+    return c;
+  }
+
+  /* احتياطي: ocrad على نص واضح، مع قلب الصور الغامقة */
+  function ocradFallback(img) {
+    try {
+      var c = prepCanvas(img);
+      var ctx = c.getContext('2d');
+      var d = ctx.getImageData(0, 0, c.width, c.height);
+      var n = c.width * c.height, hist = new Array(256).fill(0), i;
+      var gray = new Uint8ClampedArray(n);
+      for (i = 0; i < n; i++) {
+        var g = (0.299 * d.data[i * 4] + 0.587 * d.data[i * 4 + 1] + 0.114 * d.data[i * 4 + 2]) | 0;
+        gray[i] = g; hist[g]++;
+      }
+      var sum = 0;
+      for (i = 0; i < 256; i++) sum += i * hist[i];
+      var sumB = 0, wB = 0, maxVar = 0, thr = 128;
+      for (i = 0; i < 256; i++) {
+        wB += hist[i];
+        if (!wB) continue;
+        var wF = n - wB;
+        if (!wF) break;
+        sumB += i * hist[i];
+        var mB = sumB / wB, mF = (sum - sumB) / wF;
+        var v = wB * wF * (mB - mF) * (mB - mF);
+        if (v > maxVar) { maxVar = v; thr = i; }
+      }
+      var dark = 0;
+      for (i = 0; i < n; i++) {
+        var px = gray[i] > thr ? 255 : 0;
+        if (px === 0) dark++;
+        d.data[i * 4] = px; d.data[i * 4 + 1] = px; d.data[i * 4 + 2] = px;
+      }
+      if (dark > n * 0.55) {
+        for (i = 0; i < n; i++) {
+          var inv = 255 - d.data[i * 4];
+          d.data[i * 4] = inv; d.data[i * 4 + 1] = inv; d.data[i * 4 + 2] = inv;
+        }
+      }
+      ctx.putImageData(d, 0, 0);
+      return window.OCRAD ? (OCRAD(ctx.getImageData(0, 0, c.width, c.height)) || '') : '';
+    } catch (e) { return ''; }
   }
 
   function translateText(text, cb) {
@@ -453,26 +503,57 @@
   function camOcr() {
     var out = document.getElementById('cam-out');
     if (!out || !camSrc) return;
-    out.innerHTML = '<p class="muted small center">بقرا الصورة…</p>';
-    loadOcrad(function () {
-      setTimeout(function () {
-        var img = new Image();
-        img.onload = function () {
-          var text = '';
-          try { text = ocrImage(img) || ''; } catch (e) { text = ''; }
-          text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-          out.innerHTML =
-            '<h2 class="sec-title">النص اللي لقيناه</h2>' +
-            '<textarea id="cam-text" class="cam-text" dir="ltr" rows="4" spellcheck="false">' + esc(text) + '</textarea>' +
-            (text ? '<p class="muted small">لو فيه كلمة غلط، صلّحها بإيدك وبعدين اضغط ترجم.</p>'
-                  : '<p class="muted small">مقدرتش أقرا كلام واضح. جرّب صورة أقرب، وإضاءة أحسن.</p>') +
-            '<button class="btn play-btn big" data-action="cam-translate">' + icon('globe') + '<span>ترجم للعربي</span></button>' +
-            '<div id="cam-tr"></div>';
-        };
-        img.onerror = function () { out.innerHTML = '<p class="muted small">مش قادر أفتح الصورة.</p>'; };
-        img.src = camSrc;
-      }, 40);
-    });
+    var pct = 0;
+    var setProg = function (msg, p) {
+      if (p && p > 0) pct = Math.round(p * 100);
+      out.innerHTML = '<div class="card cam-prog"><div class="bar"><i style="width:' + pct + '%"></i></div>' +
+        '<p class="muted small center">' + esc(msg) + (pct ? ' ' + pct + '%' : '') + '</p></div>';
+    };
+    camProg = function (status, p) {
+      var ar = { 'loading tesseract core': 'بجهّز القارئ…', 'initializing tesseract': 'بجهّز القارئ…',
+        'loading language traineddata': 'بحمّل اللغة…', 'initializing api': 'بجهّز القارئ…',
+        'recognizing text': 'بقرا الصورة…' };
+      setProg(ar[status] || 'بقرا الصورة…', p);
+    };
+    setProg('بقرا الصورة…', 0);
+
+    var img = new Image();
+    img.onload = function () {
+      var canvas = prepCanvas(img);
+      tessWorkerFor(camLang, function (err, w) {
+        if (err || !w) {
+          camProg = null;
+          finish(ocradFallback(img), 'local');
+          return;
+        }
+        w.recognize(canvas).then(function (r) {
+          camProg = null;
+          var txt = (r && r.data && r.data.text) || '';
+          finish(txt, 'tess');
+        }).catch(function () {
+          camProg = null;
+          finish(ocradFallback(img), 'local');
+        });
+      });
+    };
+    img.onerror = function () { out.innerHTML = '<p class="muted small">مش قادر أفتح الصورة.</p>'; };
+    img.src = camSrc;
+
+    function finish(text, engine) {
+      text = String(text || '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      var words = text ? text.split(/\s+/).length : 0;
+      out.innerHTML =
+        '<h2 class="sec-title">النص اللي لقيناه</h2>' +
+        '<textarea id="cam-text" class="cam-text" dir="' + (camLang === 'ara' ? 'rtl' : 'ltr') + '" rows="4" spellcheck="false">' + esc(text) + '</textarea>' +
+        (text
+          ? '<p class="muted small">' + words + ' كلمة · ' + (engine === 'tess' ? 'قارئ الجهاز' : 'قارئ احتياطي') +
+            ' · لو فيه كلمة غلط صلّحها بإيدك.</p>'
+          : '<p class="muted small">مقدرتش أقرا كلام واضح. جرّب صورة أقرب، وإضاءة أحسن، وخلي الكلام في نص الصورة.</p>') +
+        (camLang === 'ara'
+          ? '<button class="btn play-btn big" data-action="cam-say-text">' + icon('play') + '<span>اسمع النص</span></button>'
+          : '<button class="btn play-btn big" data-action="cam-translate">' + icon('globe') + '<span>ترجم للعربي</span></button>') +
+        '<div id="cam-tr"></div>';
+    }
   }
 
   function camTranslate() {
@@ -505,9 +586,14 @@
   }
 
   function renderCamera() {
+    var chips = '<div class="cam-langs">' +
+      '<button class="chip-lang' + (camLang === 'eng' ? ' on' : '') + '" data-action="cam-lang" data-lang="eng">إنجليزي</button>' +
+      '<button class="chip-lang' + (camLang === 'ara' ? ' on' : '') + '" data-action="cam-lang" data-lang="ara">عربي</button>' +
+    '</div>';
     app.innerHTML =
       '<h1 class="page-title">الكاميرا</h1>' +
       '<p class="muted page-sub">صوّر كلمة أو جملة من كتاب أو سلايد، والتطبيق يقراها ويترجمها عربي</p>' +
+      chips +
       '<label class="card cam-shot" for="cam-file">' + icon('camera') +
         '<span class="cam-cta-txt"><b>صوّر أو اختار صورة</b><small>القراءة بتشتغل من غير نت · الترجمة محتاجة إنترنت</small></span>' +
       '</label>' +
@@ -754,6 +840,12 @@
     else if (a === 'cam-ocr') { camOcr(); }
     else if (a === 'cam-translate') { camTranslate(); }
     else if (a === 'cam-say-ar') { if (camAr) speakOne(camAr, 'ar'); }
+    else if (a === 'cam-lang') {
+      camLang = t.dataset.lang === 'ara' ? 'ara' : 'eng';
+      try { localStorage.setItem('se_ocr_lang', camLang); } catch (e) {}
+      renderCamera();
+    }
+    else if (a === 'cam-say-text') { var ta = document.getElementById('cam-text'); if (ta && ta.value.trim()) speakOne(ta.value.trim(), camLang === 'ara' ? 'ar' : 'en'); }
     else if (a === 'letter-quiz') { go('#/letter/' + t.dataset.letter); }
     else if (a === 'unit-quiz') { go('#/unit/' + t.dataset.id); }
     else if (a === 'mixed-quiz') { go('#/mixed'); }
